@@ -1,0 +1,322 @@
+<!-- Maquette proto : module de suivi corporel des soins kiné (inspiré de Kobus) -->
+<!DOCTYPE html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Doctoffice - Suivi corporel (kiné)</title>
+
+    <!-- Bootstrap -->
+    <link href="../dist/css/bootstrap.min.css" rel="stylesheet">
+
+    <style>
+      body { padding-bottom: 40px; }
+      .module-header { background:#f5f7fa; border-bottom:1px solid #e3e8ee; padding:14px 0; margin-bottom:18px; }
+      .module-header h3 { margin:0; }
+      .module-header .badge-proto { background:#5bc0de; }
+
+      /* Fiche patient compacte */
+      .patient-bar { font-size:13px; color:#555; }
+      .patient-bar strong { color:#333; }
+
+      /* Carte silhouette */
+      .body-card { border:1px solid #e3e8ee; border-radius:6px; background:#fff; padding:10px; }
+      .view-toggle { text-align:center; margin-bottom:8px; }
+      svg.bodymap { width:100%; height:auto; max-height:540px; display:block; }
+
+      /* Zones */
+      .zone { stroke:#9aa7b2; stroke-width:1; cursor:pointer; transition:fill .15s, stroke .15s; }
+      .zone:hover { stroke:#2c3e50; stroke-width:2; }
+      .zone.selected { stroke:#d9534f; stroke-width:2.5; }
+
+      /* Légende */
+      .legend { font-size:12px; margin-top:6px; }
+      .legend .sw { display:inline-block; width:14px; height:14px; border:1px solid #9aa7b2;
+                    vertical-align:middle; margin-right:4px; border-radius:2px; }
+
+      /* Panneau zone */
+      .zone-panel { border:1px solid #e3e8ee; border-radius:6px; background:#fff; }
+      .zone-panel .panel-heading { font-weight:600; }
+      .count-big { font-size:42px; font-weight:700; line-height:1; color:#2c3e50; }
+      .count-label { color:#888; font-size:12px; text-transform:uppercase; letter-spacing:.5px; }
+      .hist-item { font-size:13px; padding:4px 0; border-bottom:1px dashed #eee; }
+      .hint { color:#aaa; font-style:italic; }
+      .stat-tile { text-align:center; padding:10px; border:1px solid #e3e8ee; border-radius:6px; background:#fbfcfd; }
+      .stat-tile .num { font-size:24px; font-weight:700; color:#2c3e50; }
+      .stat-tile .lbl { font-size:11px; color:#888; text-transform:uppercase; }
+    </style>
+  </head>
+
+  <body>
+
+    <!-- Navbar doctoffice -->
+    <nav class="navbar navbar-default">
+      <div class="container-fluid">
+        <div class="navbar-header">
+          <a class="navbar-brand" href="./main.html">Doctoffice</a>
+        </div>
+        <ul class="nav navbar-nav">
+          <li><a href="./main.html">Patientèle</a></li>
+          <li><a href="#">Gestion</a></li>
+          <li><a href="#">Sésam-Vitale</a></li>
+          <li class="active"><a href="#">Suivi corporel <span class="sr-only">(current)</span></a></li>
+        </ul>
+        <ul class="nav navbar-nav navbar-right">
+          <li class="dropdown">
+            <a href="#" class="dropdown-toggle" data-toggle="dropdown" role="button">Dr Falken <span class="caret"></span></a>
+            <ul class="dropdown-menu">
+              <li><a href="#">Informations</a></li>
+              <li><a href="./index.html">Se déconnecter</a></li>
+            </ul>
+          </li>
+        </ul>
+      </div>
+    </nav>
+
+    <!-- En-tête module + fiche patient minimale -->
+    <div class="module-header">
+      <div class="container">
+        <div class="row">
+          <div class="col-sm-7">
+            <h3>Suivi corporel des soins <span class="badge badge-proto">proto</span></h3>
+            <p class="patient-bar" style="margin-top:6px;">
+              Patient&nbsp;: <strong>Martin Dubreuil</strong> · 54 ans &nbsp;|&nbsp;
+              Prescription&nbsp;: <strong>30 séances</strong> de masso-kinésithérapie &nbsp;|&nbsp;
+              Pathologie&nbsp;: <strong>lombalgie chronique + tendinopathie épaule droite</strong>
+            </p>
+          </div>
+          <div class="col-sm-5">
+            <div class="row" style="margin-top:6px;">
+              <div class="col-xs-4"><div class="stat-tile"><div class="num" id="stat-total">0</div><div class="lbl">Séances réalisées</div></div></div>
+              <div class="col-xs-4"><div class="stat-tile"><div class="num" id="stat-rest">30</div><div class="lbl">Restantes</div></div></div>
+              <div class="col-xs-4"><div class="stat-tile"><div class="num" id="stat-zones">0</div><div class="lbl">Zones traitées</div></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="container">
+      <div class="row">
+
+        <!-- Cartographie du corps -->
+        <div class="col-md-7">
+          <div class="body-card">
+            <div class="view-toggle btn-group" role="group">
+              <button type="button" class="btn btn-default active" id="btn-face" onclick="setView('face')">Face</button>
+              <button type="button" class="btn btn-default" id="btn-dos" onclick="setView('dos')">Dos</button>
+            </div>
+
+            <!-- Silhouette : chaque région est une zone cliquable, colorée selon le nb de séances -->
+            <svg class="bodymap" viewBox="0 0 220 480" id="bodymap" xmlns="http://www.w3.org/2000/svg">
+              <!-- tête -->
+              <circle class="zone" data-zone="tete" cx="110" cy="34" r="24"></circle>
+              <!-- cou -->
+              <rect class="zone" data-zone="cou" x="100" y="55" width="20" height="16" rx="4"></rect>
+              <!-- épaules -->
+              <ellipse class="zone" data-zone="epaule_d" cx="72" cy="88" rx="18" ry="13"></ellipse>
+              <ellipse class="zone" data-zone="epaule_g" cx="148" cy="88" rx="18" ry="13"></ellipse>
+              <!-- thorax -->
+              <rect class="zone" data-zone="thorax" x="80" y="80" width="60" height="66" rx="10"></rect>
+              <!-- abdomen / lombaires -->
+              <rect class="zone" data-zone="abdomen" x="82" y="148" width="56" height="52" rx="8"></rect>
+              <!-- bras -->
+              <rect class="zone" data-zone="bras_d" x="50" y="96" width="20" height="66" rx="9"></rect>
+              <rect class="zone" data-zone="bras_g" x="150" y="96" width="20" height="66" rx="9"></rect>
+              <!-- avant-bras -->
+              <rect class="zone" data-zone="avbras_d" x="45" y="164" width="18" height="60" rx="8"></rect>
+              <rect class="zone" data-zone="avbras_g" x="157" y="164" width="18" height="60" rx="8"></rect>
+              <!-- mains -->
+              <ellipse class="zone" data-zone="main_d" cx="53" cy="234" rx="11" ry="14"></ellipse>
+              <ellipse class="zone" data-zone="main_g" cx="167" cy="234" rx="11" ry="14"></ellipse>
+              <!-- bassin / fessiers -->
+              <rect class="zone" data-zone="bassin" x="80" y="200" width="60" height="40" rx="10"></rect>
+              <!-- cuisses -->
+              <rect class="zone" data-zone="cuisse_d" x="82" y="242" width="24" height="90" rx="10"></rect>
+              <rect class="zone" data-zone="cuisse_g" x="114" y="242" width="24" height="90" rx="10"></rect>
+              <!-- genoux -->
+              <ellipse class="zone" data-zone="genou_d" cx="94" cy="340" rx="13" ry="11"></ellipse>
+              <ellipse class="zone" data-zone="genou_g" cx="126" cy="340" rx="13" ry="11"></ellipse>
+              <!-- jambes -->
+              <rect class="zone" data-zone="jambe_d" x="84" y="352" width="20" height="84" rx="9"></rect>
+              <rect class="zone" data-zone="jambe_g" x="116" y="352" width="20" height="84" rx="9"></rect>
+              <!-- pieds -->
+              <ellipse class="zone" data-zone="pied_d" cx="94" cy="450" rx="13" ry="16"></ellipse>
+              <ellipse class="zone" data-zone="pied_g" cx="126" cy="450" rx="13" ry="16"></ellipse>
+            </svg>
+
+            <div class="legend text-center">
+              Intensité de prise en charge (nb de séances)&nbsp;:
+              <span class="sw" style="background:#edf1f4"></span>0
+              <span class="sw" style="background:#b7e4c7"></span>1–2
+              <span class="sw" style="background:#f4d35e"></span>3–4
+              <span class="sw" style="background:#ee964b"></span>5–6
+              <span class="sw" style="background:#e0564a"></span>7+
+            </div>
+          </div>
+        </div>
+
+        <!-- Panneau détail de la zone sélectionnée -->
+        <div class="col-md-5">
+          <div class="zone-panel panel panel-default">
+            <div class="panel-heading" id="zp-title">Aucune zone sélectionnée</div>
+            <div class="panel-body">
+              <div id="zp-empty" class="hint">Cliquez sur une zone du corps pour voir le détail des soins et ajouter une séance.</div>
+
+              <div id="zp-content" style="display:none;">
+                <div class="row">
+                  <div class="col-xs-5 text-center">
+                    <div class="count-big" id="zp-count">0</div>
+                    <div class="count-label">séances</div>
+                  </div>
+                  <div class="col-xs-7">
+                    <button class="btn btn-success btn-block" onclick="addSession()">+ Ajouter une séance</button>
+                    <button class="btn btn-default btn-block btn-sm" onclick="removeSession()">– Retirer</button>
+                  </div>
+                </div>
+                <hr>
+                <strong>Historique</strong>
+                <div id="zp-hist"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div><!-- /row -->
+    </div><!-- /container -->
+
+    <script src="https://ajax.googleapis.com/ajax/libs/jquery/1.12.4/jquery.min.js"></script>
+    <script src="../dist/js/bootstrap.min.js"></script>
+
+    <script>
+      /* === Données de démo (proto) ===
+         Libellés des zones par vue + nombre de séances + historique factice. */
+      var LABELS = {
+        face: {
+          tete:"Tête / Face", cou:"Cervicales (face)",
+          epaule_d:"Épaule droite", epaule_g:"Épaule gauche",
+          thorax:"Thorax", abdomen:"Abdomen",
+          bras_d:"Bras droit", bras_g:"Bras gauche",
+          avbras_d:"Avant-bras droit", avbras_g:"Avant-bras gauche",
+          main_d:"Main / poignet droit", main_g:"Main / poignet gauche",
+          bassin:"Bassin / pubis",
+          cuisse_d:"Cuisse droite (quadriceps)", cuisse_g:"Cuisse gauche (quadriceps)",
+          genou_d:"Genou droit", genou_g:"Genou gauche",
+          jambe_d:"Jambe droite (tibia)", jambe_g:"Jambe gauche (tibia)",
+          pied_d:"Cheville / pied droit", pied_g:"Cheville / pied gauche"
+        },
+        dos: {
+          tete:"Crâne / occiput", cou:"Cervicales / nuque",
+          epaule_d:"Épaule droite (post.)", epaule_g:"Épaule gauche (post.)",
+          thorax:"Rachis dorsal", abdomen:"Lombaires",
+          bras_d:"Triceps droit", bras_g:"Triceps gauche",
+          avbras_d:"Avant-bras droit", avbras_g:"Avant-bras gauche",
+          main_d:"Main droite", main_g:"Main gauche",
+          bassin:"Fessiers",
+          cuisse_d:"Cuisse droite (ischio)", cuisse_g:"Cuisse gauche (ischio)",
+          genou_d:"Creux poplité droit", genou_g:"Creux poplité gauche",
+          jambe_d:"Mollet droit", jambe_g:"Mollet gauche",
+          pied_d:"Talon / cheville droit", pied_g:"Talon / cheville gauche"
+        }
+      };
+
+      /* Séances par vue et par zone (démo cohérente avec la patho : épaule D + lombaires) */
+      var DATA = {
+        face: { epaule_d:8, thorax:2, genou_g:3 },
+        dos:  { abdomen:9, epaule_d:4, cou:2, bassin:1 }
+      };
+
+      /* Historique factice par zone (clé = view:zone) */
+      var HIST = {
+        "face:epaule_d":["12/05 – Mobilisation passive","15/05 – Renforcement coiffe","19/05 – Cryothérapie + US"],
+        "dos:abdomen":["05/05 – Massage décontracturant","08/05 – Étirements","12/05 – Gainage progressif"]
+      };
+
+      var view = "face";
+      var selected = null;
+
+      function colorFor(n){
+        if(!n) return "#edf1f4";
+        if(n<=2) return "#b7e4c7";
+        if(n<=4) return "#f4d35e";
+        if(n<=6) return "#ee964b";
+        return "#e0564a";
+      }
+
+      function render(){
+        var d = DATA[view];
+        document.querySelectorAll(".zone").forEach(function(z){
+          var id = z.getAttribute("data-zone");
+          var n = (d[id]||0);
+          z.setAttribute("fill", colorFor(n));
+          z.classList.toggle("selected", id===selected);
+          z.querySelector("title") || z.appendChild(document.createElementNS("http://www.w3.org/2000/svg","title"));
+          z.querySelector("title").textContent = LABELS[view][id] + " — " + n + " séance(s)";
+        });
+        // stats globales (cumul face + dos, dédoublonnage simple par somme)
+        var total = 0, zones = {};
+        ["face","dos"].forEach(function(v){
+          for(var k in DATA[v]){ total += DATA[v][k]; zones[v+":"+k]=1; }
+        });
+        document.getElementById("stat-total").textContent = total;
+        document.getElementById("stat-rest").textContent = Math.max(0, 30-total);
+        document.getElementById("stat-zones").textContent = Object.keys(zones).length;
+      }
+
+      function setView(v){
+        view = v;
+        document.getElementById("btn-face").classList.toggle("active", v==="face");
+        document.getElementById("btn-dos").classList.toggle("active", v==="dos");
+        selectZone(null);
+        render();
+      }
+
+      function selectZone(id){
+        selected = id;
+        var empty = document.getElementById("zp-empty");
+        var content = document.getElementById("zp-content");
+        if(!id){
+          document.getElementById("zp-title").textContent = "Aucune zone sélectionnée";
+          empty.style.display=""; content.style.display="none";
+          render(); return;
+        }
+        document.getElementById("zp-title").textContent = LABELS[view][id];
+        empty.style.display="none"; content.style.display="";
+        var n = (DATA[view][id]||0);
+        document.getElementById("zp-count").textContent = n;
+        var h = HIST[view+":"+id] || [];
+        document.getElementById("zp-hist").innerHTML =
+          h.length ? h.map(function(x){return '<div class="hist-item">'+x+'</div>';}).join("")
+                   : '<div class="hint">Aucune séance enregistrée sur cette zone.</div>';
+        render();
+      }
+
+      function addSession(){
+        if(!selected) return;
+        DATA[view][selected] = (DATA[view][selected]||0)+1;
+        var key = view+":"+selected;
+        HIST[key] = HIST[key] || [];
+        var today = new Date();
+        var dd = ("0"+today.getDate()).slice(-2)+"/"+("0"+(today.getMonth()+1)).slice(-2);
+        HIST[key].push(dd+" – Séance ajoutée (proto)");
+        selectZone(selected);
+      }
+
+      function removeSession(){
+        if(!selected || !DATA[view][selected]) return;
+        DATA[view][selected]--;
+        if(DATA[view][selected]<=0) delete DATA[view][selected];
+        var key = view+":"+selected;
+        if(HIST[key] && HIST[key].length) HIST[key].pop();
+        selectZone(selected);
+      }
+
+      document.querySelectorAll(".zone").forEach(function(z){
+        z.addEventListener("click", function(){ selectZone(z.getAttribute("data-zone")); });
+      });
+
+      render();
+    </script>
+  </body>
+</html>
